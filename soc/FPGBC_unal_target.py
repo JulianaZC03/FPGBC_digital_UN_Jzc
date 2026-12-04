@@ -12,6 +12,7 @@
 #
 # Adaptado para FPGBC unal
 #
+import os
 from migen import *
 
 from litex.gen import *
@@ -26,6 +27,7 @@ from litex.soc.cores.ram.gowin_hyperram import GowinHyperRAM
 
 import FPGBC_unal_platform
 from femtorv32_intermissum import FemtoRVIntermissumIRQ
+from i2c_litex import I2CEEPROMController
 
 # CRG ----------------------------------------------------------------------------------------------
 
@@ -63,8 +65,9 @@ class _CRG(LiteXModule):
 class BaseSoC(SoCCore):
     def __init__(self, toolchain="apicula", sys_clk_freq=40e6,
         with_spi_flash       = False,
-        with_game_buttons = False,
-        with_volume_buttons = False,
+        with_game_buttons    = False,
+        with_volume_buttons  = False,
+        with_eeprom_i2c      = True,
         **kwargs):
 
         platform = FPGBC_unal_platform.Platform(toolchain=toolchain)
@@ -90,25 +93,20 @@ class BaseSoC(SoCCore):
             from litespi.opcodes import SpiNorFlashOpCodes as Codes
             self.add_spi_flash(mode="1x", module=SpiFlashModule(Codes.READ_1_1_1))
         
-        #HyperRAM/PSRAM ---------------------------------------------------------------------------------
-        #https://github.com/litex-hub/litex-boards/blob/master/litex_boards/targets/sipeed_tang_nano_9k.py
-        #if with_hyperram:
-        #    class HyperRAMPads:
-        #        pass
-        #    hyperram_pads = HyperRAMPads()
-        #    hyperram_pads.clk    = platform.request("O_psram_ck")
-        #    hyperram_pads.clk_n  = platform.request("O_psram_ck_n")
-        #    hyperram_pads.cs_n   = platform.request("O_psram_cs_n")
-        #    hyperram_pads.rst_n  = platform.request("O_psram_reset_n")
-        #    hyperram_pads.dq     = platform.request("IO_psram_dq")
-        #    hyperram_pads.rwds   = platform.request("IO_psram_rwds")
-        #    self.hyperram = GowinHyperRAM(hyperram_pads, sys_clk_freq=sys_clk_freq, clk_ratio="4:1")
-        #    #Por que se usa ese clk ratio? Por velocidad, se puede acceder a los datos de la ram antes de que el procesador los necesite
-        #    self.bus.add_slave("main_ram", slave=self.hyperram.bus, region=SoCRegion(origin=self.mem_map["main_ram"], size=4 * MEGABYTE, mode="rwx"))
-        
-        #La ram correcta es PSRAM https://github.com/YosysHQ/apicula/issues/332
-        # que considerando instrucciones y datos de 32 bits se considera un _tamaño_ de $\frac{64e6}{8} \frac{1}{2} = 4MB$,
-        
+        # EEPROM I2C (ST24C04) ---------------------------------------------------------------------
+        if with_eeprom_i2c:
+            eeprom_pads = platform.request("eeprom_i2c")
+            self.eeprom_i2c = I2CEEPROMController(
+                platform = platform,
+                pads     = eeprom_pads,
+                clk_freq = int(sys_clk_freq)
+            )
+            self.bus.add_slave(
+                name   = "eeprom_i2c",
+                slave  = self.eeprom_i2c.bus,
+                region = SoCRegion(origin=0x00450000, size=0x00001000, mode="rw", cached=False)
+            )
+
         # Buttons ----------------------------------------------------------------------------------
         if with_game_buttons:
             self.game_buttons = GPIOIn(pads=platform.request("game_buttons_n"),with_irq=self.irq.enabled)
@@ -124,13 +122,11 @@ class BaseSoC(SoCCore):
 def main():
     from litex.build.parser import LiteXArgumentParser
     parser = LiteXArgumentParser(platform=FPGBC_unal_platform.Platform, description="LiteX SoC on Tang Nano 20K.")
-    parser.add_target_argument("--flash",          action="store_true",      help="Flash bitstream.")
-    #parser.add_target_argument("--prog-kit",       default="openfpgaloader", help="Programmer select from Gowin/openFPGALoader.")
-    parser.add_target_argument("--sys-clk-freq",   default=40e6, type=float, help="System clock frequency.")
-    #parser.add_target_argument("--with-spi-flash", action="store_true",      help="Enable memory-mapped SPI flash.")
-    #parser.add_argument("--with-gb-link-uart",action="store_true",default=True,help="UART via GB Link Port")
-    parser.add_target_argument("--with-game-buttons", action="store_true", help="Habilitar botones de juego")
-    parser.add_target_argument("--with-volume-buttons", action= "store_true", help="Habilitar botones de volumen")
+    parser.add_target_argument("--flash",               action="store_true", help="Flash bitstream.")
+    parser.add_target_argument("--sys-clk-freq",        default=40e6, type=float, help="System clock frequency.")
+    parser.add_target_argument("--with-game-buttons",   action="store_true", help="Habilitar botones de juego")
+    parser.add_target_argument("--with-volume-buttons", action="store_true", help="Habilitar botones de volumen")
+    parser.add_target_argument("--no-eeprom-i2c",       action="store_true", help="Deshabilitar EEPROM I2C")
     
     parser.set_defaults(
         cpu_type="femtorv",
@@ -144,8 +140,9 @@ def main():
         toolchain            = args.toolchain,
         sys_clk_freq         = args.sys_clk_freq,
         #with_spi_flash       = args.with_spi_flash,
-        with_game_buttons = args.with_game_buttons,
-        with_volume_buttons = args.with_volume_buttons, 
+        with_game_buttons    = args.with_game_buttons,
+        with_volume_buttons  = args.with_volume_buttons,
+        with_eeprom_i2c      = not args.no_eeprom_i2c,
         **parser.soc_argdict
     )
 
