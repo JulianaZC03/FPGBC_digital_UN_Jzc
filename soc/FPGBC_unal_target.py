@@ -104,7 +104,7 @@ class BaseSoC(SoCCore):
             self.bus.add_slave(
                 name   = "eeprom_i2c",
                 slave  = self.eeprom_i2c.bus,
-                region = SoCRegion(origin=0x00450000, size=0x00001000, mode="rw", cached=False)
+                region = SoCRegion(origin=0x80450000, size=0x00001000, mode="rw", cached=False)
             )
 
         # Buttons ----------------------------------------------------------------------------------
