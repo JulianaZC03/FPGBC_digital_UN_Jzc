@@ -51,7 +51,9 @@ class I2CEEPROMController(LiteXModule):
         )
 
         # Incluye automáticamente los archivos Verilog del periférico I2C
-        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        cores_dir = os.path.join(repo_root, "test", "env", "min_soc", "cores", "i2c", "i2c")
-        for vfile in sorted(glob.glob(os.path.join(cores_dir, "*i2c*.v"))):
+        soc_dir = os.path.dirname(os.path.abspath(__file__))
+        cores_dir = os.path.join(soc_dir, "i2c")
+        vfiles = sorted(glob.glob(os.path.join(cores_dir, "*.v")))
+        assert vfiles, f"No se encontraron archivos Verilog I2C en {cores_dir}"
+        for vfile in vfiles:
             platform.add_source(vfile)
