@@ -1,10 +1,11 @@
 #include "eeprom_scores.h"
+#include <generated/mem.h>
 #include <string.h>
 
-#define I2C_ADDR   (*(volatile uint32_t *)0x80450000)
-#define I2C_DATA   (*(volatile uint32_t *)0x80450004)
-#define I2C_CTRL   (*(volatile uint32_t *)0x80450008)
-#define I2C_STATUS (*(volatile uint32_t *)0x8045000C)
+#define I2C_ADDR   (*(volatile uint32_t *)(EEPROM_I2C_BASE + 0x00))
+#define I2C_DATA   (*(volatile uint32_t *)(EEPROM_I2C_BASE + 0x04))
+#define I2C_CTRL   (*(volatile uint32_t *)(EEPROM_I2C_BASE + 0x08))
+#define I2C_STATUS (*(volatile uint32_t *)(EEPROM_I2C_BASE + 0x0C))
 
 #define EEPROM_MAGIC_ADDR 0x10
 #define EEPROM_DATA_ADDR  0x11

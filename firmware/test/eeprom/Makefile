@@ -1,4 +1,4 @@
-BUILD_DIR?=../../../soc/build/FPGBC_unal_platform
+BUILD_DIR?=../../../build/FPGBC_unal_platform
 
 include $(BUILD_DIR)/software/include/generated/variables.mak
 include $(SOC_DIRECTORY)/software/common.mak
